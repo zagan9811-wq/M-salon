@@ -1,4 +1,4 @@
-# The brief: "الطلعة" (The Climb)
+# The brief: Pot Luck
 
 This is the prompt the game is built from. Read it whole before touching a part of the game, and check the work
 against the acceptance list at the end.
@@ -24,44 +24,40 @@ the tone. It must be **our own in what it is made of**. Concretely:
 | Hammer follows the hand, one to one, relative to the body | The code and the tuning |
 | Only the hammer's head touches the world, the handle passes through | The hammer model |
 | Pushing down lifts you, hooking and pulling raises you, a fast swing throws you | |
-| The order of the journey: water, dead tree, rocks, chimney, household junk, fruit overhang, the hanging bucket, ice, the tower, space | Every outline, distance, ledge and object in it |
+| The order of the journey: water, dead tree, rocks, chimney, household junk, apple overhang, the hanging bucket, ice, the tower, space | Every outline, distance, ledge and object in it |
 | No checkpoints, the position is always saved, falling is the game | |
-| A dry voice that talks when you fall | Every line, written for this game, in Iraqi Arabic |
+| A dry voice that talks when you fall | Every line, written for this game, in plain English |
 | Quiet, pale, slightly absurd mood | The man, the pot, the palette, the sounds, the name |
 
 Do not use the original's name, its logo, its models, its recordings, its narration, or a trace of its map.
 
 ## 2. The identity
 
-- **Name:** الطلعة.
-- **The man:** a moustached Iraqi uncle in a white sleeveless undershirt with a black-and-white yashmagh
-  wound round his head. He is stuck in a **حِبّ**, the big clay jar that used to keep drinking water cold.
-- **What waits at the top:** a glass of tea. An istikan, on the last rock, in space. That is the entire reason.
-- **Look:** real 3D with a side-on camera, faceted hand-cut rock, soft morning sun with real shadows, haze that
-  eats the distance. The colours come from southern marshes at dawn: reed, wet clay, date-palm grey, pale
-  apricot sky. It gets colder and bluer with height until it is black with stars.
-- **Type:** Rakkas for the name only; Markazi Text for everything that is read. Self-hosted.
-- **Language:** all Arabic, right to left, written like a person from Baghdad talks. No exclamation marks.
+- **Name:** Pot Luck.
+- **The climbers**, chosen on the title screen, all with the same body and the same physics: **Nigel** (Yorkshire: flat cap,
+  waistcoat, iron cauldron), **Earl** (Tennessee: trucker cap, red beard, dustbin), **Walt** (West Texas: cowboy hat, barrel),
+  **Barnaby** (London: bearskin, red tunic, copper pot).
+- **What waits at the top:** a hot drink. Tea for the British, coffee for the Americans.
+- **Look:** real 3D with a side-on camera, faceted hand-cut rock, soft morning sun with real shadows, haze. A British lake with
+  pines and a phone box at the bottom, red American rock in the middle, then snow, then stars.
+- **Type:** Caprasimo for names; Zilla Slab for everything that is read. Self-hosted.
+- **Language:** English, left to right, dry and kind. No exclamation marks.
 
 ## 3. The physics (this matters more than everything else together)
 
 If the hammer feels wrong the game is worthless. Get this right in a bare simulation first, before any graphics.
 
-- Box2D (planck) in a fixed 120 Hz step. The renderer interpolates between the last two states. The simulation
-  never sees the frame rate.
-- Two bodies. The **jar**: about 10 kg, never spins (the picture leans with the ground instead), slides a little.
-  The **hammer**: about 1.5 kg, its head is a wide box square to the handle so it can hook over an edge.
-- The handle is a line that must always pass through a pivot at the man's chest, and may slide through it. That is
-  one wheel joint with no spring: rotation free, sliding free.
-- The hand is a motor in polar coordinates: an angle error turns the hammer, a length error slides it. Each asks for
-  a speed, and a limited force tries to reach that speed. **The same force acts on the jar in reverse.** Nothing
-  else ever moves the man. No hidden jump, no assist, no lift.
-- The force limit is what gives weight: about three times the total weight. Too low and he cannot hang; too high
-  and he flies.
-- The hammer takes the short way round when the hand crosses over the head, it never snaps through the body.
-- The hammer head grips; the jar slides. Every surface has its own two frictions. Ice has almost none.
-- Continuous collision on the head and the jar: a fast swing never passes through a rock.
-- The same sim module runs in the browser and in Node, so it can be tested without a screen.
+- Box2D (planck) in a fixed 120 Hz step. The renderer interpolates. The simulation never sees the frame rate.
+- **Heavy gravity**, about three times real (28). The reference is reported to use 30. Real gravity feels like a balloon.
+- Two bodies, the pot (10 kg, never spins) and a light hammer. The handle is a line through a pivot at the chest: turning and
+  sliding are free. The arms are a motor joint **solved together with the contacts**, so they are stiff and never springy.
+- The hammer's head is told a speed: enough to close the gap to the hand, plus the hand's own speed, so it does not trail.
+- **Swinging through empty air never moves the man.** Only what the hammer touches does.
+- Careful movement lifts him only as fast as he can stop, so he arrives and stays. A flick carries through and throws him.
+- A planted head grips hard, a sliding one less. Ice has almost none.
+- A hand pushed far into a rock is eased back toward the hammer, so changing direction answers at once.
+- Arms have a length: a rope joint stops the head at full reach.
+- `npm run feel` holds the numbers all of this has to meet. Change the numbers only for a reason you can write down.
 
 ### Proving it
 
@@ -74,7 +70,8 @@ Never help the climber by loosening the physics.
 - **Phone and tablet:** put a finger anywhere and drag. The hammer moves in step with the finger (sensitivity times), from wherever
   it was. Lifting the finger leaves the hammer where it is. The finger never has to cover the man. One finger only,
   a second is ignored.
-- **Computer:** the mouse is captured on the first click and moves the hammer the same way. Escape frees it and pauses.
+- **Computer:** the mouse is captured on the first click. At the default setting the hammer's head crosses the screen exactly
+  as a pointer would, pixel for pixel. Escape frees it and pauses.
 - The hand cannot go farther than the hammer reaches. At the limit it slides round the circle, so coming back
   responds at once with no dead travel.
 - Sensitivity is a slider and is remembered.
@@ -82,7 +79,7 @@ Never help the climber by loosening the physics.
 
 ## 5. The camera
 
-Side on, slightly above. Follows the man softly, a little toward the hammer, faster when he falls so he never leaves
+Side on, slightly above. Follows the man only, never the hammer (that would make the mouse lie), faster when he falls so he never leaves
 the picture. No shake. An upright phone sees more height, a wide screen sees more width; the man is never smaller
 than a thumb's width on a phone.
 
@@ -94,19 +91,19 @@ climbed, and a few land in the lake.
 1. **The lake.** Still water on the left with reeds and a sunken boat. The water is real: it reflects the sky, it
    ripples and splashes when the jar or hammer goes in, it slows and half floats the jar. You start on the bank.
    Going left into it is allowed and gets you nothing.
-2. **The dead palm.** A trunk across the way, with cut frond stubs to hook. This is the lesson: hook, pull, push over.
+2. **The dead oak.** A trunk across the way, with broken branches to hook. This is the lesson: hook, pull, push over.
 3. **The boulders.** Three big steps. The first place you roll back down.
 4. **The chimney.** A narrow shaft with small nubs and a lantern. Wedge the hammer, creep up. Slip and you leave by the
    bottom.
 5. **The household.** Somebody's furniture thrown off a truck: a sofa, a fridge, a cupboard, a table, beams, a tin
    roof. Everything has clean edges, so it is kind, until the roof.
-6. **The pomegranate wall.** It leans out over everything below. Loose pomegranates sit on the ledges and roll under
+6. **The apple wall.** It leans out over everything below. Loose apples sit on the ledges and roll under
    the hammer. The first really expensive fall.
 7. **The bucket.** A well bucket on a rope, which swings. Next to it, a shiny slide with a polite sign. The slide goes
    exactly where the sign says.
 8. **The ice.** Sloped, slippery, bright. A few rocks stick through it and those are the only honest holds.
 9. **The mast.** A rusted radio mast, bar after bar, thin, with nothing on either side.
-10. **Space.** The pull weakens. Drifting rocks. Then the tea.
+10. **Space.** The pull weakens. Drifting rocks. Then the hot drink.
 
 Rules for all of it: every hold is readable from below; nothing kills; nothing is random; every fall is
 understandable after it happens; no place where the player can be trapped for good.
@@ -122,7 +119,7 @@ watching you fix a car. Never motivational posters.
 
 All synthesised in the browser, no files. Hammer on stone, wood, metal, ice, each different and scaled by how hard it
 hit; a dull clay knock for the jar; a scrape while dragging; wind that grows with height and with falling; water at the
-bottom; thin silence in space. After a big fall, a few slow oud notes in a real maqam with its quarter tones.
+bottom; thin silence in space. After a big fall, a few slow blues notes on one guitar.
 
 ## 9. Everything around the game
 
@@ -130,7 +127,7 @@ bottom; thin silence in space. After a big fall, a few slow oud notes in a real 
 - Pause: carry on, sensitivity, sound, music, start again (asks first).
 - Height and time are in the pause screen, not over the game.
 - The position is saved every couple of seconds and when the page is hidden.
-- The ending: weightless, the tea, the time it took, how many times he fell.
+- The ending: the drink, the time it took, how many times he fell.
 - Installable on an iPhone's home screen, full screen, no page scroll or bounce, no text selection, safe areas respected.
 
 ## 10. Speed
@@ -154,7 +151,7 @@ pixel ratio capped and lowered by itself if frames run long. First play under a 
 - [ ] A hundred violent random swings at every zone never push the jar or the hammer inside something solid.
 - [ ] Dragging a finger moves the hammer by the same amount wherever on the screen the finger is.
 - [ ] Reloading puts you exactly where you were.
-- [ ] Falling from the pomegranates can bring you back to the start.
+- [ ] Falling from the apples can bring you back to the start.
 - [ ] Nothing in it is taken from the original's files.
 - [ ] No console errors, no failed requests, works offline after the first load of the page.
 - [ ] Every zone looks like its own place.

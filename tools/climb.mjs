@@ -5,7 +5,7 @@ import { Worker, isMainThread, parentPort, workerData } from 'worker_threads';
 import { Sim, DT, TUNE } from '../src/sim/world.js';
 import { level } from '../src/sim/level.js';
 
-const HAND = 11; // m/s, a brisk but human hand
+const HAND = 13; // m/s, a brisk but human hand
 function climb(i, seed) {
   let a = seed * 7919 + i * 104729 + 1;
   const R = () => { a = (a * 1664525 + 1013904223) >>> 0; return a / 4294967296; };

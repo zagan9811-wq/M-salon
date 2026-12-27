@@ -1,54 +1,59 @@
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-<title>الطلعة</title>
-<meta name="description" content="رجل بحِبّ ماي، ومطرگة، وجبل. الچاي فوگ.">
+<title>Pot Luck</title>
+<meta name="description" content="A man in a pot, a hammer, and a mountain. There is a hot drink at the top.">
 <meta name="theme-color" content="#7fa3b5">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="الطلعة">
+<meta name="apple-mobile-web-app-title" content="Pot Luck">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/icon-192.png">
 <link rel="apple-touch-icon" href="/icon-180.png">
 <link rel="stylesheet" href="/src/ui.css">
 </head>
 <body>
-<canvas id="view" aria-label="اللعبة"></canvas>
-<button id="pause" type="button" aria-label="وقّف"><i></i><i></i></button>
+<canvas id="view" aria-label="The game"></canvas>
+<button id="pause" type="button" aria-label="Pause"><i></i><i></i></button>
 <p id="voice" aria-live="polite"></p>
 <main id="title" class="screen on">
-  <h1>الطلعة</h1>
+  <h1>Pot Luck</h1>
   <div class="foot">
-    <button id="go" class="main" type="button" disabled>لحظة</button>
+    <div class="pick">
+      <button id="prev" type="button" aria-label="Previous climber"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8"/></svg></button>
+      <p aria-live="polite"><b id="who"></b><span id="whence"></span></p>
+      <button id="next" type="button" aria-label="Next climber"><svg viewBox="0 0 24 24"><path d="m9 4 8 8-8 8"/></svg></button>
+    </div>
+    <button id="go" class="main" type="button" disabled>One moment</button>
     <p id="hint"></p>
   </div>
 </main>
-<section id="menu" class="screen" role="dialog" aria-label="توقّف">
+<section id="menu" class="screen" role="dialog" aria-label="Paused">
   <div class="sheet">
     <dl>
-      <div><dt>المكان</dt><dd id="s-zone"></dd></div>
-      <div><dt>الارتفاع</dt><dd id="s-high"></dd></div>
-      <div><dt>الوقت</dt><dd id="s-time"></dd></div>
-      <div><dt>الوگعات</dt><dd id="s-falls"></dd></div>
+      <div><dt>Place</dt><dd id="s-zone"></dd></div>
+      <div><dt>Height</dt><dd id="s-high"></dd></div>
+      <div><dt>Time</dt><dd id="s-time"></dd></div>
+      <div><dt>Falls</dt><dd id="s-falls"></dd></div>
     </dl>
-    <label for="sens">سرعة الإيد</label>
+    <label for="sens">Hand speed</label>
     <input id="sens" type="range" min="0.5" max="2.2" step="0.05">
     <div class="pair">
-      <button id="snd" type="button" aria-pressed="true">الصوت</button>
-      <button id="mus" type="button" aria-pressed="true">العود</button>
+      <button id="snd" type="button" aria-pressed="true">Sound</button>
+      <button id="mus" type="button" aria-pressed="true">Guitar</button>
     </div>
-    <button id="resume" class="main" type="button">كمّل</button>
-    <button id="reset" class="quiet" type="button">ارجع للبداية</button>
+    <button id="resume" class="main" type="button">Carry on</button>
+    <button id="reset" class="quiet" type="button">Start again</button>
   </div>
 </section>
-<section id="end" class="screen" role="dialog" aria-label="النهاية">
+<section id="end" class="screen" role="dialog" aria-label="The end">
   <div class="foot">
-    <h2>بِرَد الچاي، بس وصلت.</h2>
+    <h2 id="e-line"></h2>
     <p id="e-stats"></p>
-    <button id="again" class="main" type="button">انزل وعيدها</button>
+    <button id="again" class="main" type="button">Go down and do it again</button>
   </div>
 </section>
 <script type="module" src="/src/main.js"></script>

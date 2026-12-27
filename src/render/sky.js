@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { noise } from './terrain.js';
 
+const COUNT = 150; // pines on the far shore
 const c = (h) => new THREE.Color(h);
 // height, zenith, horizon, sun colour, sun strength, ambient sky, ambient ground, ambient strength, stars, fog density
 const MOOD = [
@@ -62,8 +63,8 @@ export class Sky {
 
   land() {
     this.far = [];
-    // three ridges and, nearest, a line of palm groves over the marsh
-    const ridge = (z, base, amp, freq, seed, hex, palms) => {
+    // three ridges and, nearest, a line of pines across the lake
+    const ridge = (z, base, amp, freq, seed, hex, pines) => {
       const sh = new THREE.Shape(), W = 260;
       sh.moveTo(-W, -40);
       for (let x = -W; x <= W; x += 2.2) sh.lineTo(x, base + (noise(x * freq + seed, seed) + noise(x * freq * 3 + seed, 4) * 0.35) * amp);
@@ -71,20 +72,18 @@ export class Sky {
       const g = [new THREE.ShapeGeometry(sh)];
       const m = new THREE.Mesh(g[0], new THREE.MeshBasicMaterial({ color: hex, fog: false }));
       m.position.z = z;
-      m.userData = { hex: c(hex), haze: palms ? 0.45 : THREE.MathUtils.clamp(-z / 190, 0.5, 0.86) };
+      m.userData = { hex: c(hex), haze: pines ? 0.45 : THREE.MathUtils.clamp(-z / 190, 0.5, 0.86) };
       this.scene.add(m);
       this.far.push(m);
-      if (palms) {
-        const leaves = Array.from({ length: 11 }, (_, k) => {
-          const a = -0.45 + (k / 10) * (Math.PI + 0.9), l = 2.7 + (k % 3) * 0.45, x = Math.cos(a) * l, y = Math.sin(a) * l * 0.85, q = new THREE.Shape();
-          q.moveTo(0, 0.12); q.quadraticCurveTo(x * 0.55, y * 0.75 + 1.15, x, y - 0.75); q.quadraticCurveTo(x * 0.5, y * 0.6 + 0.45, 0, -0.16);
-          return q;
-        });
-        const trunk = new THREE.Shape([new THREE.Vector2(-0.2, 0), new THREE.Vector2(0.2, 0), new THREE.Vector2(0.27, -5.7), new THREE.Vector2(-0.27, -5.7)]);
-        const inst = new THREE.InstancedMesh(new THREE.ShapeGeometry([...leaves, trunk], 7), m.material, 74), o = new THREE.Object3D();
-        for (let k = 0; k < 74; k++) {
-          const x = -150 + k * 4.1 + noise(k, 3) * 9, s2 = 0.62 + noise(k * 1.7, 8) * 0.75;
-          o.position.set(x, base + 5.2 * s2 + noise(k, 5) * 1.5, z + noise(k, 1) * 3 + 0.3); o.scale.setScalar(s2); o.rotation.z = (noise(k, 11) - 0.5) * 0.25; o.updateMatrix(); inst.setMatrixAt(k, o.matrix);
+      if (pines) {
+        // a pine: uneven skirts of branches on a short trunk
+        const pine = new THREE.Shape(), R = [], L = [];
+        for (let k = 0; k < 7; k++) { const y = 3.6 - k * 1.25, w = 0.42 + k * 0.3; R.push([w * (k % 2 ? 1.12 : 0.95), y - 1.15], [w * 0.5, y - 0.95]); L.push([-w * (k % 2 ? 0.93 : 1.1), y - 1.2], [-w * 0.5, y - 0.95]); }
+        pine.moveTo(0, 4.2); R.forEach((q) => pine.lineTo(...q)); pine.lineTo(0.16, -5.4); pine.lineTo(0.16, -7); pine.lineTo(-0.16, -7); pine.lineTo(-0.16, -5.4); L.reverse().forEach((q) => pine.lineTo(...q));
+        const inst = new THREE.InstancedMesh(new THREE.ShapeGeometry(pine), m.material, COUNT), o = new THREE.Object3D();
+        for (let k = 0; k < COUNT; k++) {
+          const x = -150 + k * 2.05 + noise(k, 3) * 7, s2 = 0.5 + noise(k * 1.7, 8) * 0.95;
+          o.position.set(x, base + 6 * s2 + noise(k, 5) * 1.2, z + noise(k, 1) * 3 + 0.3); o.scale.setScalar(s2); o.rotation.z = (noise(k, 11) - 0.5) * 0.06; o.updateMatrix(); inst.setMatrixAt(k, o.matrix);
         }
         inst.frustumCulled = false;
         this.scene.add(inst);
@@ -93,7 +92,7 @@ export class Sky {
     ridge(-150, 6, 46, 0.018, 3, '#6f7fa0');
     ridge(-115, 2, 27, 0.024, 17, '#6d7690');
     ridge(-85, -1, 13, 0.035, 29, '#6c6c74');
-    ridge(-55, -1.2, 2.2, 0.1, 41, '#5a5a44', true);
+    ridge(-55, -1.2, 2.2, 0.1, 41, '#3f5148', true);
   }
 
   clouds() {

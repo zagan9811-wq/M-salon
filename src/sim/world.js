@@ -21,7 +21,7 @@ export const TUNE = {
 // [hammer friction while it is planted, hammer friction while it slides, jar friction]
 export const SURFACE = {
   rock: [3, 1.7, 0.42],
-  palm: [3, 1.7, 0.42],
+  bark: [3, 1.7, 0.42],
   wood: [2.6, 1.4, 0.36],
   cloth: [3, 1.7, 0.6],
   metal: [2, 1, 0.28],

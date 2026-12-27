@@ -1,7 +1,7 @@
 // Dust off a blow, drops off the water, snow in the wind. One small pool of points.
 import * as THREE from 'three';
 const N = 260, SNOW = 150;
-const TINT = { rock: '#c9ab8a', wood: '#c69a63', palm: '#b59a78', metal: '#ffd79a', ice: '#ffffff', asteroid: '#a9a6b8', cloth: '#d8d2c0', slide: '#e9c0a0', fruit: '#c0383a' };
+const TINT = { rock: '#c9ab8a', wood: '#c69a63', bark: '#b59a78', metal: '#ffd79a', ice: '#ffffff', asteroid: '#a9a6b8', cloth: '#d8d2c0', slide: '#e9c0a0', fruit: '#c0383a' };
 export class Specks {
   constructor(scene) {
     this.p = Array.from({ length: N }, () => ({ life: 0, x: 0, y: -99, z: 0, vx: 0, vy: 0, vz: 0, g: 0, s: 1, max: 1 }));

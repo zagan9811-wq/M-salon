@@ -1,11 +1,11 @@
 // Every sound is made here from noise and a few decaying tones. No files.
 const RING = {
   rock: [[1450, 0.035, 0.5], [2380, 0.025, 0.35], [310, 0.05, 0.5]], asteroid: [[620, 0.09, 0.4], [1240, 0.05, 0.25], [180, 0.1, 0.6]],
-  palm: [[190, 0.07, 0.8], [430, 0.04, 0.4]], wood: [[240, 0.09, 0.8], [610, 0.05, 0.45], [980, 0.03, 0.2]], cloth: [[95, 0.07, 0.9]],
+  bark: [[190, 0.07, 0.8], [430, 0.04, 0.4]], wood: [[240, 0.09, 0.8], [610, 0.05, 0.45], [980, 0.03, 0.2]], cloth: [[95, 0.07, 0.9]],
   metal: [[517, 0.55, 0.32], [1139, 0.42, 0.26], [1873, 0.3, 0.18], [2911, 0.2, 0.1]], slide: [[340, 0.12, 0.5], [760, 0.06, 0.25]],
   ice: [[2650, 0.06, 0.35], [3920, 0.045, 0.28], [1310, 0.05, 0.25]], fruit: [[150, 0.05, 0.6]], jar: [[212, 0.12, 0.7], [395, 0.08, 0.42], [655, 0.06, 0.24]],
 };
-const GRIT = { rock: 1, asteroid: 0.7, palm: 0.6, wood: 0.5, metal: 0.35, ice: 0.8, cloth: 0.35, slide: 0.2, fruit: 0.3, jar: 0.4 };
+const GRIT = { rock: 1, asteroid: 0.7, bark: 0.6, wood: 0.5, metal: 0.35, ice: 0.8, cloth: 0.35, slide: 0.2, fruit: 0.3, jar: 0.4 };
 
 export class Audio {
   constructor() { this.sound = 1; this.music = 1; this.last = {}; }
@@ -58,14 +58,14 @@ export class Audio {
     set(this.lap.g.gain, lake * (0.03 + 0.028 * Math.sin(t * 1.1) * Math.sin(t * 0.37)));
   }
 
-  // one plucked double string
+  // one plucked string
   pluck(f, t, v) {
     const x = this.ctx, sr = x.sampleRate, n = Math.floor(sr * 2.4);
     this.notes ||= {};
     const key = f.toFixed(1);
     if (!this.notes[key]) {
       const buf = x.createBuffer(1, n, sr), d = buf.getChannelData(0);
-      for (const cents of [0, 5]) {
+      for (const cents of [0, 3]) {
         const P = sr / (f * 2 ** (cents / 1200)), N = Math.floor(P), frac = P - N, line = new Float32Array(N + 1);
         let lp = 0; for (let i = 0; i <= N; i++) { lp += ((Math.random() * 2 - 1) - lp) * 0.42; line[i] = lp; }
         for (let i = 0, k = 0; i < n; i++) { const a = line[k], b = line[(k + 1) % (N + 1)]; d[i] += a * 0.5; line[k] = (a * (1 - frac * 0.5) + b * (0.0 + frac * 0.5)) * 0.62 * 0.9965 + b * 0.38 * 0.9965; k = (k + 1) % (N + 1); }
@@ -75,19 +75,18 @@ export class Audio {
     }
     const s = x.createBufferSource(), g = x.createGain(), b = x.createBiquadFilter(); s.buffer = this.notes[key]; b.type = 'lowpass'; b.frequency.value = 2600; g.gain.value = v; s.connect(b).connect(g).connect(this.mus); s.start(t);
   }
-  // maqam bayati on D: the second degree sits a quarter tone low
-  oud(which) {
+  // a tired blues in A on one guitar
+  guitar(which) {
     if (!this.ctx || !this.music || this.ctx.currentTime < (this.busy || 0)) return;
-    const S = [0, 1.5, 3, 5, 7, 8, 10, 12], D = 146.83, P = [
-      [[4, 1.2], [3, 0.5], [2, 0.5], [3, 0.5], [1, 0.9], [2, 0.4], [1, 0.4], [0, 2]],
-      [[0, 0.7], [1, 0.35], [2, 0.35], [3, 1.3], [2, 0.4], [3, 0.4], [4, 0.9], [3, 0.4], [2, 0.4], [1, 0.8], [0, 2]],
-      [[7, 1.1], [6, 0.4], [5, 0.4], [4, 1.2], [5, 0.35], [4, 0.35], [3, 0.5], [2, 0.5], [1, 1], [0, 2.2]],
-      [[3, 0.9], [4, 0.4], [5, 0.4], [4, 0.9], [3, 0.4], [2, 0.8], [1, 0.4], [2, 0.4], [1, 0.9], [0, 2]],
+    const S = [0, 3, 5, 6, 7, 10, 12, 15], A = 110, P = [
+      [[6, 0.9], [5, 0.45], [4, 0.9], [3, 0.3], [2, 0.6], [1, 0.6], [0, 2]],
+      [[0, 0.6], [1, 0.3], [2, 0.9], [4, 0.6], [5, 0.3], [4, 1.4], [2, 0.5], [1, 0.4], [0, 2]],
+      [[4, 0.6], [6, 1.2], [7, 0.45], [6, 0.45], [5, 0.6], [4, 1.2], [2, 0.5], [4, 0.5], [6, 2.2]],
+      [[2, 0.45], [3, 0.3], [4, 1.2], [2, 0.6], [1, 0.9], [0, 0.6], [1, 0.4], [0, 2]],
     ];
     const ph = P[which ?? Math.floor(Math.random() * P.length)];
-    let t = this.ctx.currentTime + 0.3;
-    this.pluck(D / 2, t, 0.5);
-    for (const [deg, len] of ph) { this.pluck(D * 2 ** (S[deg] / 12), t + Math.random() * 0.02, 0.6 + Math.random() * 0.2); if (len >= 0.9 && deg) this.pluck(D * 2 ** (S[deg] / 12), t + len * 0.55, 0.3); t += len * 0.62; }
-    this.busy = t + 2;
+    let t = this.ctx.currentTime + 0.3, k = 0;
+    for (const [deg, len] of ph) { this.pluck(A * 2 * 2 ** (S[deg] / 12), t + Math.random() * 0.015, 0.55 + Math.random() * 0.2); if (k++ % 3 === 0) this.pluck(k % 2 ? A / 2 * 1.4983 : A, t, 0.36); t += len * 0.66; }
+    this.pluck(A, t - 0.6, 0.4); this.busy = t + 2;
   }
 }

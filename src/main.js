@@ -4,7 +4,7 @@ import { level, rough } from './sim/level.js';
 import { Stone, stoneMaterial } from './render/terrain.js';
 import { Sky } from './render/sky.js';
 import { Water } from './render/water.js';
-import { Man } from './render/man.js';
+import { Man, SKINS } from './render/man.js';
 import { buildProps, icicles } from './render/props.js';
 import { Specks } from './render/specks.js';
 import { Audio } from './audio.js';
@@ -12,12 +12,12 @@ import { Voice, ZONES } from './voice.js';
 import { Hand } from './input.js';
 
 const $ = (id) => document.getElementById(id);
-const KEY = 'tala.save.1', PREF = 'tala.prefs';
+const KEY = 'potluck.save.1', PREF = 'potluck.prefs';
 const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 
 const state = { mode: 'title', time: 0, falls: 0, high: 0, zone: 'lake', seen: ['lake'], ended: false };
-const prefs = { sens: 1, sound: true, music: true, ...read(PREF) };
+const prefs = { sens: 1, sound: true, music: true, skin: 'nigel', ...read(PREF) };
 
 // ---------- the picture ----------
 const canvas = $('view');
@@ -30,6 +30,8 @@ let ratio = Math.min(devicePixelRatio || 1, 2);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 400);
 const sky = new Sky(scene), water = new Water(scene), man = new Man(scene), specks = new Specks(scene);
+const dot = new THREE.Mesh(new THREE.CircleGeometry(0.075, 20), new THREE.MeshBasicMaterial({ color: '#fff6e4', transparent: true, opacity: 0, depthTest: false, fog: false }));
+dot.renderOrder = 9; scene.add(dot);
 const audio = new Audio(), voice = new Voice($('voice'));
 
 const mat = stoneMaterial();
@@ -41,7 +43,7 @@ for (const s of level.solids) {
       kind: s.kind, shade: small ? 0 : s.shade || 0,
       ...(s.big ? { back: -7, front: 1.05, taper: 1, cell: 0.5 } : small ? { back: -0.35, front: 0.4, cell: 0.16, relief: 0.12, lip: 0.1 } : s.floats ? { back: -1.7, front: 1.15, cell: 0.34, relief: 0.4, taper: 0.45 } : { back: -2.2, front: 1.1, cell: 0.38, relief: 0.45, taper: s.kind === 'ice' ? 0.94 : 0.85 }),
     });
-  } else if (s.kind === 'palm') stone.add(s.pts, { kind: 'palm', back: -0.42, front: 0.42, cell: 0.17, relief: 0.2, lip: 0.08, taper: 0.7 });
+  } else if (s.kind === 'bark') stone.add(s.pts, { kind: 'bark', back: -0.42, front: 0.42, cell: 0.17, relief: 0.2, lip: 0.08, taper: 0.7 });
 }
 // the back of the cave and of the yard
 stone.add(rough([[20.7, 16.5], [36, 16.5], [36, 32], [24.5, 32], [22, 27], [21.4, 21]], 91, { amp: 0.35 }), { kind: 'rock', back: -8, front: -3.6, lip: -4.4, taper: 1, cell: 0.8, relief: 0.9, shade: -5 });
@@ -71,10 +73,10 @@ function resize() {
 }
 addEventListener('resize', resize);
 function aim(dt, snap) {
-  const p = sim.jar.getPosition(), t = sim.target, v = sim.jar.getLinearVelocity();
+  const p = sim.jar.getPosition(), v = sim.jar.getLinearVelocity();
   const end = state.mode === 'end';
-  const tx = end ? level.tea.x + 1 : p.x + t.x * 0.28 + THREE.MathUtils.clamp(v.x * 0.06, -0.8, 0.8);
-  const ty = (end ? level.tea.y + 0.4 : p.y + 0.8 + t.y * 0.22 + THREE.MathUtils.clamp(v.y * 0.1, -2.2, 0.6)) + (state.mode === 'title' ? -0.02 : 0.05) * view.h;
+  const tx = end ? level.tea.x + 1 : p.x + THREE.MathUtils.clamp(v.x * 0.05, -0.7, 0.7);
+  const ty = (end ? level.tea.y + 0.4 : p.y + 1.15 + THREE.MathUtils.clamp(v.y * 0.09, -2.4, 0.3)) + (state.mode === 'title' ? -0.02 : 0.05) * view.h;
   const far = Math.hypot(tx - focus.x, ty - focus.y);
   const k = snap ? 1 : 1 - Math.exp(-dt * (end ? 1.2 : 3.4 + far * 1.6));
   focus.x += (tx - focus.x) * k; focus.y += (ty - focus.y) * k;
@@ -90,7 +92,7 @@ const contact = { jar: 0, hammer: 0 };
 
 function tick(dt) {
   let [dx, dy] = hand.take();
-  const k = (prefs.sens * (hand.touch ? 1.45 : 1.15)) / view.px;
+  const k = (prefs.sens * (hand.touch ? 1.5 : 1)) / view.px; // mouse: the hammer crosses the screen exactly as a pointer would
   dx *= k; dy *= -k;
   acc = Math.min(acc + dt, 0.1);
   const n = Math.floor(acc / DT);
@@ -139,14 +141,14 @@ function story(dt) {
     if (drop > 4) {
       state.falls++;
       voice.say(slid ? 'slide' : drop > 24 ? 'big' : drop > 10 ? 'mid' : 'small', { now: true });
-      if (drop > 14) audio.oud();
+      if (drop > 14) audio.guitar();
       stuck = { y: p.y, t: 0 };
     }
     peak = p.y; slid = false; if (p.x > WATER_X) state.wet = false;
     let z = level.zones[0].id;
     for (const q of level.zones) if (p.y > q.y) z = q.id;
     state.zone = z;
-    if (!state.seen.includes(z)) { state.seen.push(z); voice.say(z, { now: true }); if (z !== 'boulders') audio.oud(1); }
+    if (!state.seen.includes(z)) { state.seen.push(z); voice.say(z, { now: true }); if (z !== 'boulders') audio.guitar(1); }
   }
   if (Math.abs(p.y - stuck.y) > 2.2) stuck = { y: p.y, t: 0 };
   else if ((stuck.t += dt) > 150) { voice.say('long'); stuck.t = -120; }
@@ -156,9 +158,9 @@ function story(dt) {
 }
 
 // ---------- screens ----------
-const num = (n) => Math.round(n).toLocaleString('ar-IQ');
-const clockText = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), q = Math.floor(s % 60), f = (x) => x.toLocaleString('ar-IQ', { minimumIntegerDigits: 2 }); return (h ? f(h) + ':' : '') + f(m) + ':' + f(q); };
-const fallsText = (n) => (n === 0 ? 'وولا وگعة' : n === 1 ? 'ووگعة وحدة' : n === 2 ? 'ووگعتين' : `و${num(n)} ${n % 100 > 2 && n % 100 < 11 ? 'وگعات' : 'وگعة'}`);
+const num = (n) => Math.round(n).toLocaleString('en-GB');
+const clockText = (s) => { const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), q = Math.floor(s % 60), f = (x) => x.toLocaleString('en-GB', { minimumIntegerDigits: 2 }); return (h ? f(h) + ':' : '') + f(m) + ':' + f(q); };
+const fallsText = (n) => (n === 0 ? 'without a single fall' : n === 1 ? 'with one fall' : `with ${num(n)} falls`);
 function show(mode) {
   state.mode = mode;
   $('title').classList.toggle('on', mode === 'title'); $('menu').classList.toggle('on', mode === 'pause'); $('end').classList.toggle('on', mode === 'end');
@@ -179,32 +181,42 @@ function play(e) {
 function pause() {
   if (!playing()) return;
   show('pause'); hand.release(); audio.hush(true); save();
-  $('s-zone').textContent = ZONES[state.zone]; $('s-high').textContent = num(Math.max(0, sim.jar.getPosition().y - 0.5)) + ' متر';
+  $('s-zone').textContent = ZONES[state.zone]; $('s-high').textContent = num(Math.max(0, sim.jar.getPosition().y - 0.5)) + ' m';
   $('s-time').textContent = clockText(state.time); $('s-falls').textContent = num(state.falls);
-  $('reset').textContent = 'ارجع للبداية'; $('reset').dataset.sure = '';
+  $('reset').textContent = 'Start again'; $('reset').dataset.sure = '';
   $('resume').focus({ preventScroll: true });
 }
+// ---------- who is climbing ----------
+function dress(step = 0) {
+  const i = Math.max(0, SKINS.findIndex((q) => q.id === prefs.skin)), S = SKINS[(i + step + SKINS.length) % SKINS.length];
+  prefs.skin = S.id; if (step) write(PREF, prefs);
+  man.wear(S); voice.drink = S.drink;
+  $('who').textContent = S.name; $('whence').textContent = S.from;
+  $('e-line').textContent = S.drink === 'tea' ? 'The tea\u2019s gone cold. You made it, though.' : 'The coffee\u2019s gone cold. You made it, though.';
+}
+$('prev').addEventListener('click', () => dress(-1));
+$('next').addEventListener('click', () => dress(1));
 function restart() {
   Object.assign(state, { time: 0, falls: 0, high: 0, zone: 'lake', seen: ['lake'], ended: false, wet: false });
   voice.queue = []; stuck = { y: 0, t: 0 }; rest = 0; peak = 0;
   newSim(); aim(0, true); show('title'); play();
 }
 function finish() {
-  state.ended = true; save(); show('end'); hand.release(); audio.oud(2);
-  $('e-stats').textContent = `الوقت ${clockText(state.time)}، ${fallsText(state.falls)}.`;
+  state.ended = true; save(); show('end'); hand.release(); audio.guitar(2);
+  $('e-stats').textContent = `${clockText(state.time)}, ${fallsText(state.falls)}.`;
 }
 $('go').addEventListener('click', play);
 $('resume').addEventListener('click', play);
 $('pause').addEventListener('click', pause);
 $('again').addEventListener('click', restart);
-$('reset').addEventListener('click', (e) => { const b = e.currentTarget; if (b.dataset.sure) restart(); else { b.dataset.sure = '1'; b.textContent = 'أكيد؟ كل الارتفاع يروح'; } });
+$('reset').addEventListener('click', (e) => { const b = e.currentTarget; if (b.dataset.sure) restart(); else { b.dataset.sure = '1'; b.textContent = 'Sure? You lose the height'; } });
 $('sens').value = prefs.sens;
 $('sens').addEventListener('input', (e) => { prefs.sens = +e.target.value; write(PREF, prefs); });
 for (const [id, k] of [['snd', 'sound'], ['mus', 'music']]) {
   const b = $(id), put = () => { b.setAttribute('aria-pressed', prefs[k]); audio[k] = prefs[k] ? 1 : 0; audio.level(); };
   b.addEventListener('click', () => { prefs[k] = !prefs[k]; write(PREF, prefs); put(); }); put();
 }
-addEventListener('keydown', (e) => { if (e.key === 'Escape' || e.key === 'p') { if (playing()) pause(); else if (state.mode === 'pause' && e.key === 'p') play(); } });
+addEventListener('keydown', (e) => { if (e.key.startsWith('Arrow') && state.mode === 'title') { if (e.key === 'ArrowLeft') dress(-1); if (e.key === 'ArrowRight') dress(1); } else if (e.key === 'Escape' || e.key === 'p') { if (playing()) pause(); else if (state.mode === 'pause' && e.key === 'p') play(); } });
 addEventListener('visibilitychange', () => { if (document.hidden) { if (playing()) pause(); audio.hush(true); } });
 addEventListener('pagehide', save);
 canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); save(); });
@@ -217,6 +229,10 @@ let slow = 0, frames = 0;
 function draw(dt) {
   const k = playing() ? acc / DT : 1, j = sim.jar.getPosition(), h = sim.hammer.getPosition(), v = sim.jar.getLinearVelocity();
   aim(dt);
+    // when something holds the hammer back, a faint dot shows where the hand has got to
+  const gx = sim.target.x - (h.x - j.x), gy = sim.target.y + TUNE.pivot.y - (h.y - j.y), away = playing() ? THREE.MathUtils.smoothstep(Math.hypot(gx, gy), 0.35, 0.8) : 0;
+  dot.material.opacity += (away * 0.5 - dot.material.opacity) * Math.min(1, dt * 12); dot.visible = dot.material.opacity > 0.01;
+  dot.position.set(j.x + sim.target.x, j.y + TUNE.pivot.y + sim.target.y, 1.4);
   man.update({ jx: lerp(prev.jar[0], j.x, k), jy: lerp(prev.jar[1], j.y, k), hx: lerp(prev.ham[0], h.x, k), hy: lerp(prev.ham[1], h.y, k), ground: sim.groundAngle, vx: v.x, vy: v.y, force: playing() ? sim.force || 0 : 40, target: sim.target }, dt, clock);
   sim.swings.forEach((b, i) => { const p = b.getPosition(); live.buckets[i].position.set(p.x, p.y, 0); live.buckets[i].rotation.z = b.getAngle(); });
   sim.loose.forEach((b, i) => { const p = b.getPosition(); live.fruit[i].position.set(p.x, p.y, 0); live.fruit[i].rotation.z = b.getAngle(); });
@@ -248,13 +264,13 @@ async function boot() {
   const old = read(KEY);
   newSim(old && !old.ended ? old.snap : null);
   if (old && !old.ended) { Object.assign(state, { time: old.time || 0, falls: old.falls || 0, high: old.high || 0, seen: old.seen || ['lake'], zone: old.zone || 'lake' }); voice.used = old.used || {}; }
-  await Promise.race([Promise.all(['600 40px "Markazi Text"', '500 40px "Markazi Text"', '400 40px Rakkas'].map((f) => document.fonts.load(f, 'الطلعة'))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
+  await Promise.race([Promise.all(['600 40px "Zilla Slab"', '500 40px "Zilla Slab"', '400 40px Caprasimo'].map((f) => document.fonts.load(f))), new Promise((r) => setTimeout(r, 2500))]).catch(() => {});
   live = buildProps(scene, level);
-  aim(0, true);
-  $('go').disabled = false; $('go').textContent = state.time ? 'كمّل' : 'ابدي';
-  $('hint').textContent = hand.touch ? 'اسحب إصبعك بأي مكان، والمطرگة تلحگه.' : 'حرّك الماوس، والمطرگة تلحگه.';
+  dress(); aim(0, true);
+  $('go').disabled = false; $('go').textContent = state.time ? 'Carry on' : 'Start climbing';
+  $('hint').textContent = hand.touch ? 'Drag anywhere. The hammer follows your finger.' : 'Move the mouse. The hammer follows it.';
   requestAnimationFrame((t) => { last = t; frame(t); });
-  if (import.meta.env.DEV) window.game = { get sim() { return sim; }, state, level, play, renderer, scene, camera, focus, view, hand, aim, mark, finish, TUNE };
+  if (import.meta.env.DEV) window.game = { get sim() { return sim; }, state, level, play, renderer, scene, camera, focus, view, hand, aim, mark, finish, dress, man, TUNE };
 }
 boot();
 if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});

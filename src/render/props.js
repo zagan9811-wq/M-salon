@@ -1,4 +1,4 @@
-// Everything that is not stone: the furniture, the slide, the mast, the bucket, reeds, the boat, and the tea.
+// Everything that is not stone: the furniture, the slide, the mast, the bucket, reeds, the boat, and the mug.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -6,7 +6,31 @@ import { noise } from './terrain.js';
 import { WATER_Y } from '../sim/world.js';
 
 // no environment map here, so real metalness would only read as black
-const std = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra, metalness: (extra.metalness || 0) * 0.3 });
+const shared = new Map();
+const std = (color, roughness = 0.85, extra = {}) => {
+  const k = JSON.stringify([color, roughness, extra]);
+  if (!shared.has(k)) shared.set(k, new THREE.MeshStandardMaterial({ color, roughness, ...extra, metalness: (extra.metalness || 0) * 0.3 }));
+  return shared.get(k);
+};
+// Everything that never moves is baked together by material and height, so a phone draws dozens of things, not hundreds.
+function bake(scene, things, moving) {
+  const bins = new Map();
+  for (const t of things) {
+    if (moving.has(t) || t.isLight) continue;
+    t.updateMatrixWorld(true);
+    const list = []; t.traverse((m) => { if (m.isMesh && !m.isInstancedMesh && !Array.isArray(m.material)) list.push(m); });
+    for (const m of list) {
+      const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+      g.applyMatrix4(m.matrixWorld);
+      for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(n)) g.deleteAttribute(n);
+      g.clearGroups();
+      const k = m.material.uuid + m.castShadow + Math.floor(m.matrixWorld.elements[13] / 13);
+      if (!bins.has(k)) bins.set(k, { mat: m.material, cast: m.castShadow, geos: [] });
+      bins.get(k).geos.push(g); m.removeFromParent();
+    }
+  }
+  for (const { mat, cast, geos } of bins.values()) { const m = new THREE.Mesh(mergeGeometries(geos), mat); m.castShadow = cast; m.receiveShadow = true; m.matrixAutoUpdate = false; scene.add(m); }
+}
 const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; return m; };
 const paint = (w, h, draw) => { const c = Object.assign(document.createElement('canvas'), { width: w, height: h }); draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
 const shapeOf = (pts) => new THREE.Shape(pts.map((p) => new THREE.Vector2(p[0], p[1])));
@@ -16,7 +40,7 @@ const woodMap = (base) => paint(256, 256, (x, w, h) => { x.fillStyle = base; x.f
 const FLOOR = 17.03;
 
 export function buildProps(scene, level) {
-  const add = (...m) => scene.add(...m);
+  const things = [], add = (...m) => { scene.add(...m); things.push(...m); };
   const rope = std('#a98d5c', 1), live = {};
   const oak = new THREE.MeshStandardMaterial({ map: woodMap('#94683d'), roughness: 0.8 });
   const wallnut = new THREE.MeshStandardMaterial({ map: woodMap('#6b4329'), roughness: 0.6 });
@@ -68,8 +92,8 @@ export function buildProps(scene, level) {
   // ---- the house: things standing at the back, out of reach ----
   {
     const rug = mesh(new THREE.BoxGeometry(2.6, 0.03, 1.7), new THREE.MeshStandardMaterial({ roughness: 1, map: paint(512, 256, (x, w, h) => {
-      x.fillStyle = '#7d2f27'; x.fillRect(0, 0, w, h); x.strokeStyle = '#d8b571'; x.lineWidth = 7; x.strokeRect(16, 16, w - 32, h - 32); x.strokeStyle = '#22384a'; x.lineWidth = 12; x.strokeRect(34, 34, w - 68, h - 68);
-      for (let i = 0; i < 6; i++) { const cx = 92 + i * 66; x.fillStyle = i % 2 ? '#d8b571' : '#22384a'; x.beginPath(); x.moveTo(cx, 66); x.lineTo(cx + 26, 128); x.lineTo(cx, 190); x.lineTo(cx - 26, 128); x.fill(); x.fillStyle = '#7d2f27'; x.beginPath(); x.moveTo(cx, 98); x.lineTo(cx + 12, 128); x.lineTo(cx, 158); x.lineTo(cx - 12, 128); x.fill(); }
+      x.fillStyle = '#7a2a26'; x.fillRect(0, 0, w, h); for (const [c, st, t, o] of [['rgba(28,52,44,.75)', 128, 46, 20], ['rgba(28,52,44,.5)', 128, 10, 84], ['rgba(226,190,110,.8)', 128, 5, 104]]) { x.fillStyle = c; for (let i = o; i < w; i += st) x.fillRect(i, 0, t, h); for (let i = o; i < h; i += st) x.fillRect(0, i, w, t); }
+      x.fillStyle = '#d8cba6'; for (let i = 0; i < h; i += 10) { x.fillRect(0, i, 10, 6); x.fillRect(w - 10, i, 10, 6); }
     }) }), 22.1, FLOOR + 0.0, -0.1); add(rug);
     const tv = new THREE.Group(); tv.position.set(26.2, FLOOR, -2.3);
     tv.add(mesh(new RoundedBoxGeometry(1.5, 0.7, 0.7, 2, 0.03), oak, 0, 0.35, 0), mesh(new RoundedBoxGeometry(1.15, 0.85, 0.8, 3, 0.07), std('#3a3531', 0.6), 0, 1.14, 0), mesh(new RoundedBoxGeometry(0.78, 0.62, 0.05, 3, 0.1), std('#26332f', 0.15, { metalness: 0.2 }), -0.12, 1.14, 0.4));
@@ -103,9 +127,9 @@ export function buildProps(scene, level) {
     return g;
   });
 
-  // ---- pomegranates ----
-  const skin = std('#a3262a', 0.42);
-  live.fruit = level.fruit.map((f) => { const g = new THREE.Group(); g.add(mesh(new THREE.SphereGeometry(f.r, 16, 12), skin), mesh(new THREE.CylinderGeometry(f.r * 0.34, f.r * 0.2, f.r * 0.45, 6, 1, true), std('#8a3a22', 0.8, { side: THREE.DoubleSide }), 0, f.r * 1.05, 0)); add(g); return g; });
+  // ---- apples ----
+  const skin = std('#b8322a', 0.38);
+  live.fruit = level.fruit.map((f) => { const g = new THREE.Group(); g.add(mesh(new THREE.SphereGeometry(f.r, 16, 12), skin), mesh(new THREE.CylinderGeometry(f.r * 0.07, f.r * 0.09, f.r * 0.6, 6), std('#4b3422', 0.9), 0, f.r * 1.1, 0)); add(g); return g; });
   // the tree they come from, rooted over the wall
   {
     const bark = std('#6a5546', 1), geos = [], leaves = [];
@@ -119,11 +143,11 @@ export function buildProps(scene, level) {
   // ---- signs ----
   const sign = (x, y, z, text, w = 1.9) => {
     const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.z = 0.03;
-    const map = paint(1024, 420, (c, W, H) => { c.fillStyle = '#d9c39a'; c.fillRect(0, 0, W, H); for (let i = 0; i < 150; i++) { c.fillStyle = `rgba(80,50,20,${Math.random() * 0.1})`; c.fillRect(0, Math.random() * H, W, 1 + Math.random() * 3); } c.fillStyle = '#3a2417'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.direction = 'rtl'; c.font = '600 128px "Markazi Text"'; text.forEach((l, i) => c.fillText(l, W / 2, H / 2 + (i - (text.length - 1) / 2) * 138)); });
+    const map = paint(1024, 420, (c, W, H) => { c.fillStyle = '#d9c39a'; c.fillRect(0, 0, W, H); for (let i = 0; i < 150; i++) { c.fillStyle = `rgba(80,50,20,${Math.random() * 0.1})`; c.fillRect(0, Math.random() * H, W, 1 + Math.random() * 3); } c.fillStyle = '#3a2417'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '600 104px "Zilla Slab"'; text.forEach((l, i) => c.fillText(l, W / 2, H / 2 + (i - (text.length - 1) / 2) * 126)); });
     g.add(mesh(new THREE.BoxGeometry(0.1, 1.5, 0.08), oak, 0, 0.6, -0.06), mesh(new RoundedBoxGeometry(w, w * 0.41, 0.07, 2, 0.02), [oak, oak, oak, oak, new THREE.MeshStandardMaterial({ map, roughness: 0.9 }), oak], 0, 1.35, 0)); add(g);
   };
-  sign(17.0, 46.95, -0.9, ['الزحليقة ترجّعك', 'للبداية. صدگ']);
-  sign(3.1, 0, -1.6, ['الچاي فوگ']);
+  sign(17.0, 46.95, -0.9, ['This slide goes', 'to the start. Really.']);
+  sign(3.1, 0, -1.6, ['Hot drinks', 'at the top']);
 
   // ---- the mast: two legs, bracing, a red lamp ----
   {
@@ -157,19 +181,34 @@ export function buildProps(scene, level) {
     const boat = mesh(hull, new THREE.MeshStandardMaterial({ map: woodMap('#4d3a2b'), roughness: 0.9, side: THREE.DoubleSide }), -10.6, -0.62, -2); boat.rotation.set(0.28, 0.28, 0.13); add(boat);
   }
 
-  // ---- the last rock: a plastic chair and a glass of tea ----
+  // ---- a phone box by the lake, a mailbox in the yard: both somebody's idea of useful ----
+  {
+    const g = new THREE.Group(); g.position.set(-2.7, 0, -2.9); g.rotation.y = 0.32; g.rotation.z = 0.025;
+    const red = std('#b3221d', 0.45), glass = std('#c9d6d2', 0.15, { emissive: '#ffdf9e', emissiveIntensity: 0.12 }), cream = std('#f3ecd8', 0.6);
+    g.add(mesh(new RoundedBoxGeometry(1.12, 0.16, 1.12, 2, 0.02), red, 0, 0.06, 0), mesh(new THREE.BoxGeometry(0.86, 2.1, 0.86), glass, 0, 1.2, 0), mesh(new RoundedBoxGeometry(1.08, 0.36, 1.08, 2, 0.03), red, 0, 2.42, 0), mesh(new THREE.SphereGeometry(0.76, 24, 8, 0, Math.PI * 2, 0, 0.78), red, 0, 2.06, 0));
+    const word = paint(512, 110, (c, w, h) => { c.fillStyle = '#f3ecd8'; c.fillRect(0, 0, w, h); c.fillStyle = '#1b1b1b'; c.font = '600 78px "Zilla Slab"'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('TELEPHONE', w / 2, h / 2 + 6); });
+    for (let k = 0; k < 4; k++) { const f = new THREE.Group(); f.rotation.y = (k * Math.PI) / 2; f.add(mesh(new THREE.PlaneGeometry(0.84, 0.18), new THREE.MeshStandardMaterial({ map: word, roughness: 0.6 }), 0, 2.42, 0.545)); for (const x of [-0.46, 0.46]) f.add(mesh(new THREE.BoxGeometry(0.13, 2.2, 0.13), red, x, 1.2, 0.46)); for (const x of [-0.2, 0.2]) f.add(mesh(new THREE.BoxGeometry(0.035, 1.75, 0.03), red, x, 1.38, 0.45)); for (let i = 0; i < 8; i++) f.add(mesh(new THREE.BoxGeometry(0.84, i ? 0.035 : 0.4, 0.03), red, 0, i ? 0.5 + i * 0.245 : 0.33, 0.45)); g.add(f); }
+    add(g);
+    const m = new THREE.Group(); m.position.set(30.1, 38.85, -1.6); m.rotation.y = -0.35; const blue = std('#5d7f96', 0.4);
+    m.add(mesh(new THREE.BoxGeometry(0.12, 1.15, 0.12), oak, 0, 0.55, 0), mesh(new THREE.BoxGeometry(0.42, 0.24, 0.78), blue, 0, 1.24, 0)); const top = mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.78, 20, 1, false, 0, Math.PI), blue, 0, 1.36, 0); top.rotation.set(Math.PI / 2, -Math.PI / 2, 0, 'YXZ'); top.rotation.set(-Math.PI / 2, 0, Math.PI / 2, 'XYZ'); m.add(top);
+    m.add(mesh(new THREE.BoxGeometry(0.02, 0.3, 0.05), std('#c23a2b', 0.5), 0.225, 1.5, 0.1), mesh(new THREE.BoxGeometry(0.02, 0.1, 0.16), std('#c23a2b', 0.5), 0.225, 1.62, 0.16)); add(m);
+  }
+
+  // ---- the last rock: a plastic chair and a hot drink ----
   {
     const { x, y } = level.tea, g = new THREE.Group(); g.position.set(x, y, -0.35);
     const tray = mesh(new THREE.CylinderGeometry(0.34, 0.31, 0.03, 28), std('#c7a45a', 0.3, { metalness: 0.8 }), 0, 0.5, 0);
     g.add(tray, mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.48, 8), oak, 0, 0.25, 0), mesh(new THREE.CylinderGeometry(0.2, 0.22, 0.04, 14), oak, 0, 0.02, 0));
-    const prof = [[0, 0], [0.075, 0], [0.085, 0.03], [0.062, 0.12], [0.072, 0.19], [0.098, 0.27]].map((p) => new THREE.Vector2(...p));
-    const glass = mesh(new THREE.LatheGeometry(prof, 24), new THREE.MeshStandardMaterial({ color: '#ffffff', transparent: true, opacity: 0.28, roughness: 0.05, side: THREE.DoubleSide }), 0, 0.535, 0); glass.castShadow = false;
-    const tea = mesh(new THREE.LatheGeometry([[0, 0.01], [0.07, 0.012], [0.078, 0.03], [0.056, 0.12], [0.066, 0.19], [0.08, 0.232], [0, 0.232]].map((p) => new THREE.Vector2(...p)), 24), std('#a63c12', 0.15, { emissive: '#6b1f05', emissiveIntensity: 0.7 }), 0, 0.535, 0);
-    g.add(glass, tea, mesh(new THREE.CylinderGeometry(0.17, 0.1, 0.025, 24), std('#f3efe6', 0.3), 0, 0.525, 0)); g.scale.setScalar(1.25); add(g); live.tea = g;
+    const mug = mesh(new THREE.LatheGeometry([[0, 0], [0.105, 0], [0.115, 0.02], [0.115, 0.24], [0.102, 0.245], [0.098, 0.03], [0, 0.03]].map((p) => new THREE.Vector2(...p)), 28), std('#f3efe6', 0.35), 0, 0.515, 0);
+    const band = mesh(new THREE.CylinderGeometry(0.117, 0.117, 0.05, 28, 1, true), std('#2f5d8a', 0.4), 0, 0.65, 0), ear = mesh(new THREE.TorusGeometry(0.068, 0.019, 8, 18), std('#f3efe6', 0.35), 0.13, 0.64, 0);
+    const drink = mesh(new THREE.CircleGeometry(0.1, 24), std('#5a2c12', 0.2, { emissive: '#3a1605', emissiveIntensity: 0.5 }), 0, 0.735, 0); drink.rotation.x = -Math.PI / 2;
+    for (let i = 0; i < 2; i++) g.add(mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.022, 18), std('#c08a4c', 0.95), -0.2 + i * 0.03, 0.527 + i * 0.022, 0.12));
+    g.add(mug, band, ear, drink); g.scale.setScalar(1.25); add(g); live.tea = g;
     const c = new THREE.Group(); c.position.set(x + 2.15, y - 0.02, -0.75); c.rotation.y = -0.6; const pl = std('#f1f1ec', 0.5);
     c.add(mesh(new RoundedBoxGeometry(0.75, 0.05, 0.7, 3, 0.02), pl, 0, 0.62, 0)); for (const a of [-1, 1]) { for (const b of [-1, 1]) c.add(mesh(rod([a * 0.32, 0.62, b * 0.28], [a * 0.38, 0, b * 0.34], 0.03), pl)); c.add(mesh(rod([a * 0.36, 0.62, -0.3], [a * 0.36, 1.3, -0.42], 0.03), pl), mesh(rod([a * 0.38, 0.92, 0.26], [a * 0.38, 0.92, -0.36], 0.03), pl), mesh(rod([a * 0.38, 0.62, 0.26], [a * 0.38, 0.92, 0.26], 0.025), pl)); }
     for (let i = 0; i < 6; i++) c.add(mesh(rod([-0.27 + i * 0.108, 0.62, -0.3], [-0.27 + i * 0.108, 1.3, -0.42], 0.022), pl)); c.add(mesh(rod([-0.38, 1.3, -0.42], [0.38, 1.3, -0.42], 0.045), pl)); add(c);
   }
+  bake(scene, things, new Set([...live.buckets, ...live.fruit, live.lamp, live.reeds]));
   return live;
 }
 

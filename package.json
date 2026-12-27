@@ -1,5 +1,5 @@
 {
-  "name": "tala",
+  "name": "pot-luck",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -10,12 +10,13 @@
     "dev": "vite",
     "build": "vite build",
     "start": "node server.js",
+    "feel": "node tools/feel.mjs",
     "climb": "node tools/climb.mjs",
     "shake": "node tools/shake.mjs"
   },
   "dependencies": {
-    "@fontsource/markazi-text": "^6.0.1",
-    "@fontsource/rakkas": "^6.0.0",
+    "@fontsource/caprasimo": "^6.0.0",
+    "@fontsource/zilla-slab": "^6.0.0",
     "planck": "^1.4.2",
     "three": "^0.188.0",
     "vite": "^8.4.6"

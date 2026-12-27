@@ -18,8 +18,8 @@ export const fbm = (x, y) => noise(x, y) * 0.55 + noise(x * 2.1 + 9, y * 2.1 - 4
 const col = (h) => new THREE.Color(h);
 // stone by height: [height, side, top]
 const STONE = [
-  [-8, col('#6d6252'), col('#8b8058')],
-  [3, col('#8d7a63'), col('#a5945f')],
+  [-8, col('#5f6058'), col('#66794a')],
+  [3, col('#7f7a6c'), col('#7d9450')],
   [16, col('#a07a5f'), col('#b99470')],
   [30, col('#a8705a'), col('#bf8d6c')],
   [42, col('#94776c'), col('#b09a88')],
@@ -29,7 +29,7 @@ const STONE = [
 const KIND = {
   ice: [col('#8fc0da'), col('#f3f9fc')],
   asteroid: [col('#62606f'), col('#8d8a99')],
-  palm: [col('#7a6450'), col('#a08a6c')],
+  bark: [col('#6e6051'), col('#968a74')],
 };
 
 function stoneAt(y, up, kind, out) {
