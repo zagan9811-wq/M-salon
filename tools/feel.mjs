@@ -1,14 +1,17 @@
-// Bare measurements of the hammer, on flat ground and on one ledge.
+// Measures how the hammer feels, on bare ground and one ledge, against numbers a good hammer has to meet.
 import { Sim, TUNE, DT } from '../src/sim/world.js';
-const box=(x,y,w,h)=>({mat:'rock',pts:[[x,y],[x+w,y],[x+w,y+h],[x,y+h]]});
-const mk=(extra=[])=>new Sim({start:{x:0,y:.55},space:{from:1e4,to:2e4,least:1},solids:[box(-50,-5,100,5),...extra]});
-const run=(s,t,f)=>{for(let i=0;i<t/DT;i++){f?.(i*DT);s.step()}};
-const P=s=>{const p=s.jar.getPosition(),h=s.hammer.getPosition();return `jar ${p.x.toFixed(2)},${p.y.toFixed(2)} tip ${h.x.toFixed(2)},${h.y.toFixed(2)}`};
-{const s=mk();run(s,1);console.log('rest',P(s));let mx=0;
- s.setHand(.3,-.9);run(s,.4);console.log('plant',P(s));
- s.setHand(.3,-2.5);run(s,1.5,()=>mx=Math.max(mx,s.jar.getPosition().y));console.log('hop height',(mx-.5).toFixed(2),P(s));}
-{const s=mk();s.setHand(1.2,-1.0);run(s,.5);const a=0;let t0=s.time;run(s,.5,t=>s.setHand(1.2-6*t,-1.35));console.log('drag',P(s));}
-{const s=mk([box(1.2,0,4,3)]);s.setHand(.2,2.4);run(s,.6);s.setHand(1.5,2.4);run(s,.5);console.log('hook',P(s));
- run(s,.6,t=>s.setHand(1.2-0*t,2.4-3.4*t));console.log('pull',P(s));run(s,.8,t=>s.setHand(.9-1*t,.4-3.5*t));console.log('push over',P(s));run(s,1);console.log('end',P(s),'F',s.force|0);}
-{const s=mk();s.setHand(2.4,.2);run(s,.6);let err=0;const t=s.time;s.setHand(-2.4,.2);let done=0;run(s,.6,k=>{const h=s.hammer.getPosition(),j=s.jar.getPosition();if(!done&&h.x-j.x<-2.2){done=k}});console.log('swing over 180deg takes',done.toFixed(3));}
-{const s=mk();const n=process.hrtime.bigint();run(s,20);console.log('us/step',Number(process.hrtime.bigint()-n)/1e3/(20/DT))}
+const box = (x, y, w, h) => ({ mat: 'rock', pts: [[x, y], [x + w, y], [x + w, y + h], [x, y + h]] });
+const mk = (extra = []) => new Sim({ start: { x: 0, y: 0.52 }, space: { from: 1e4, to: 2e4, least: 1 }, solids: [box(-50, -5, 100, 5), ...extra] });
+const run = (s, t, f) => { for (let i = 0; i < Math.round(t / DT); i++) { f?.(i * DT); s.step(); } };
+const J = (s) => s.jar.getPosition(), H = (s) => s.hammer.getPosition();
+const to = (s, x, y, speed = 9) => { let n = 0; while (Math.hypot(x - s.target.x, y - s.target.y) > 0.02 && n++ < 400) { const dx = x - s.target.x, dy = y - s.target.y, d = Math.hypot(dx, dy), k = Math.min(1, (speed * DT) / d); s.moveHand(dx * k, dy * k); s.step(); } };
+let bad = 0; const want = (name, v, lo, hi, u = '') => { const ok = v >= lo && v <= hi; if (!ok) bad++; console.log(ok ? 'ok  ' : 'FAIL', name.padEnd(58), v.toFixed(2) + u, `(${lo}..${hi})`); };
+{ const s = mk(); s.setHand(0, 1.8); run(s, 1); let mn = 9, mx = -9; run(s, 3, (t) => { const a = Math.PI / 2 + Math.sin(t * 9) * 1.3; s.setHand(Math.cos(a) * 2.2, Math.sin(a) * 2.2); mn = Math.min(mn, J(s).x); mx = Math.max(mx, J(s).x); }); want('waving the hammer in the air moves the man by', mx - mn, 0, 0.03, ' m'); }
+{ const s = mk(); s.setHand(2, 0.3); run(s, 1); let sum = 0, n = 0; run(s, 1, (t) => { const a = 0.15 + t * 3; s.setHand(Math.cos(a) * 2, Math.sin(a) * 2); if (t > 0.3) { let d = a - Math.atan2(H(s).y - J(s).y - 0.86, H(s).x - J(s).x); sum += Math.atan2(Math.sin(d), Math.cos(d)) / 3; n++; } }); want('the head trails a moving hand by', (sum / n) * 1000, -5, 18, ' ms'); }
+{ const s = mk(); s.setHand(0.9, 1.6); run(s, 1); s.setHand(1.9, 0.9); let t0 = 1; run(s, 0.5, (t) => { if (t0 === 1 && Math.hypot(H(s).x - J(s).x - 1.9, H(s).y - J(s).y - 1.76) < 0.1) t0 = t; }); want('a sudden 1.2 m move of the hand is answered in', t0 * 1000, 0, 110, ' ms'); }
+{ const s = mk(); s.setHand(0.25, 0.6); run(s, 0.3); to(s, 0.25, -1.85, 4); let top = 0; run(s, 0.25); const y0 = 1e9; run(s, 1, () => { top = Math.max(top, J(s).y); }); const end = J(s).y; want('pushing slowly up and holding: height held', end - 0.5, 0.35, 0.65, ' m'); want('  and it overshoots by', top - end, 0, 0.06, ' m'); let mn = 9, mx = 0; run(s, 1, () => { mn = Math.min(mn, J(s).y); mx = Math.max(mx, J(s).y); }); want('  and then shakes by', mx - mn, 0, 0.01, ' m'); }
+{ const s = mk(); s.setHand(0.15, 0.5); run(s, 0.3); to(s, 0.15, -0.8); run(s, 0.2); let top = 0; const go = () => { top = Math.max(top, J(s).y); }; for (let i = 0; i < 160; i++) { if (i < 18) s.moveHand(0, -0.11); s.step(); go(); } want('a hard flick down throws him', top - 0.5, 1.7, 2.9, ' m'); }
+{ const s = mk(); s.setHand(1.9, 0.2); run(s, 0.4); to(s, 1.9, -1.4); const x0 = J(s).x; to(s, 0.3, -1.4, 6); run(s, 0.3); want('plant ahead, pull 1.6 m: he travels', J(s).x - x0, 1.2, 1.9, ' m'); }
+{ const s = mk([box(1.2, 0, 4, 2.9)]); s.setHand(0.2, 2.3); run(s, 0.4); to(s, 1.5, 2.3); to(s, 1.5, 1.95); run(s, 0.2); to(s, 0.9, 0.3, 4); run(s, 0.2); want('hooked on a ledge and pulled, he hangs at', J(s).y, 1.9, 2.6, ' m'); const y = J(s).y; run(s, 2); want('  and slips in 2 s by', Math.abs(J(s).y - y), 0, 0.05, ' m'); to(s, 0.7, -0.9, 6); to(s, -0.5, -1.4, 6); run(s, 0.8); want('  then pushes himself over: height', J(s).y, 3, 4.6, ' m'); }
+{ const s = mk(); s.setHand(0.3, -0.5); run(s, 0.4); s.setHand(0.3, -2.5); run(s, 0.05); const h = H(s).y; run(s, 1.2); s.setHand(s.target.x, s.target.y); let t0 = 9; run(s, 0.4, (t) => { s.moveHand(0, 9 * DT); if (t0 === 9 && H(s).y > 0.45) t0 = t; }); want('after leaning on the ground, lifting the hand answers in', t0 * 1000, 0, 230, ' ms'); }
+console.log(bad ? `${bad} out of range` : 'the hammer feels right on paper'); process.exit(bad ? 1 : 0);

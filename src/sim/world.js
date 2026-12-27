@@ -4,32 +4,31 @@ import * as pl from 'planck';
 export const DT = 1 / 120;
 
 export const TUNE = {
-  gravity: 11.5,
+  gravity: 28, // heavy on purpose: the man drops like a man in a pot, not like a balloon
   jarMass: 10,
-  hammerMass: 1.5,
+  hammerMass: 0.8,
   pivot: { x: 0, y: 0.86 }, // where the hands hold the handle, from the jar's centre
-  minReach: 0.55,
+  minReach: 0.5,
   maxReach: 2.55,
-  turnGain: 16, // 1/s, angle error -> turning speed
-  slideGain: 16, // 1/s, length error -> sliding speed
-  maxTurn: 13, // rad/s
-  maxSlide: 8, // m/s
-  drive: 150, // N per m/s of missing speed
-  maxForce: 400, // N, about 3x the total weight
+  follow: 34, // 1/s, how hard the hammer closes the gap to the hand
+  maxTurn: 26, // rad/s
+  maxTip: 30, // m/s, the fastest the hammer's head can swing
+  maxPush: 10.5, // m/s, the fastest the arms can throw the body
+  maxForce: 760, // N, about 2.7x the man's weight
+  leash: 0.75, // the hand may run this far past a blocked hammer before it is eased back
 };
 
-// [hammer friction, jar friction]
+// [hammer friction while it is planted, hammer friction while it slides, jar friction]
 export const SURFACE = {
-  rock: [1.15, 0.38],
-  sand: [1.1, 0.45],
-  palm: [1.2, 0.4],
-  wood: [1.0, 0.34],
-  cloth: [1.2, 0.6],
-  metal: [0.75, 0.24],
-  slide: [0.12, 0.01],
-  ice: [0.2, 0.03],
-  asteroid: [1.2, 0.45],
-  fruit: [0.6, 0.3],
+  rock: [3, 1.7, 0.42],
+  palm: [3, 1.7, 0.42],
+  wood: [2.6, 1.4, 0.36],
+  cloth: [3, 1.7, 0.6],
+  metal: [2, 1, 0.28],
+  slide: [0.12, 0.1, 0.01],
+  ice: [0.24, 0.18, 0.03],
+  asteroid: [3, 1.8, 0.5],
+  fruit: [0.6, 0.5, 0.3],
 };
 
 export const WATER_Y = -0.45;
@@ -90,13 +89,17 @@ export class Sim {
       shape: new pl.Polygon([V(-0.1, -0.2), V(-0.06, -0.25), V(0.06, -0.25), V(0.1, -0.2), V(0.1, 0.2), V(0.06, 0.25), V(-0.06, 0.25), V(-0.1, 0.2)]),
       density: 1, restitution: 0, filterGroupIndex: -1, userData: { player: 'hammer' },
     });
-    hammer.setMassData({ mass: T.hammerMass, center: V(0, 0), I: 0.12 });
+    hammer.setMassData({ mass: T.hammerMass, center: V(0, 0), I: 0.05 });
 
     this.joint = this.world.createJoint(new pl.WheelJoint({ frequencyHz: 0, dampingRatio: 0, enableMotor: false, collideConnected: false },
       hammer, jar, V(px, py), V(Math.cos(hammer.getAngle()), Math.sin(hammer.getAngle()))));
     // planck leaves these two undefined while the spring is off, and they turn everything into NaN
     this.joint.m_sAx = 0;
     this.joint.m_sBx = 0;
+    // the arms: a motor solved together with the contacts, so it is stiff without being springy
+    this.arms = this.world.createJoint(new pl.MotorJoint({ maxForce: T.maxForce, maxTorque: 0, correctionFactor: 1 }, jar, hammer));
+    // and arms do not stretch
+    this.world.createJoint(new pl.RopeJoint({ maxLength: T.maxReach + 0.05, localAnchorA: V(T.pivot.x, T.pivot.y), localAnchorB: V(0, 0), collideConnected: true }, jar, hammer));
     this.jar = jar;
     this.hammer = hammer;
     this.dynamic.push(jar, hammer);
@@ -130,7 +133,8 @@ export class Sim {
     const p = a.player || b.player;
     if (!p) return;
     const mat = (a.player ? b : a).mat || 'rock';
-    c.setFriction((SURFACE[mat] || SURFACE.rock)[p === 'hammer' ? 0 : 1]);
+    const f = SURFACE[mat] || SURFACE.rock;
+    c.setFriction(p === 'jar' ? f[2] : this.planted ? f[0] : f[1]);
   }
 
   onHit(c, imp) {
@@ -141,6 +145,7 @@ export class Sim {
     if (!wm) return;
     let n = 0;
     for (const v of imp.normalImpulses) n += v || 0;
+    if (p === 'hammer' && n > 0) this.hammerHit = true;
     if (p === 'jar') {
       this.touching = 1;
       const sign = a.player ? -1 : 1;
@@ -161,55 +166,73 @@ export class Sim {
     this.target.y = y * k;
   }
 
+  // How fast the hammer's head should be moving relative to the body to reach the hand, going round the chest.
+  steer() {
+    const T = TUNE, jp = this.jar.getPosition(), hp = this.hammer.getPosition(), t = this.target, last = this.lastTarget || t;
+    let ex = hp.x - jp.x - T.pivot.x, ey = hp.y - jp.y - T.pivot.y;
+    const r = Math.max(Math.hypot(ex, ey), 1e-4);
+    ex /= r; ey /= r;
+    const reach = Math.hypot(t.x, t.y), aim = clamp(reach / 0.3, 0, 1); // on the chest itself a direction means nothing
+    let turn = Math.atan2(t.y, t.x) - Math.atan2(ey, ex);
+    turn = Math.atan2(Math.sin(turn), Math.cos(turn));
+    // straight across: go over the head rather than down through the ground
+    if (Math.abs(turn) > 2.6 && Math.sign(turn) !== (ex >= 0 ? 1 : -1)) turn -= Math.sign(turn) * Math.PI * 2;
+    // the hand's own speed is passed on directly, so a moving hammer does not trail behind it
+    const hx = (t.x - last.x) / DT, hy = (t.y - last.y) / DT, near = Math.abs(turn) < 0.6 ? 1 : 0;
+    const vt = clamp(turn * aim * T.follow + (near * aim * (-hx * ey + hy * ex)) / Math.max(reach, 0.5), -T.maxTurn, T.maxTurn) * r;
+    const vr = clamp((clamp(reach, T.minReach, T.maxReach) - r) * T.follow + near * (reach > T.minReach ? hx * ex + hy * ey : 0), -T.maxTip, T.maxTip);
+    this.lastTarget = { x: t.x, y: t.y };
+    this.quick = Math.max(Math.hypot(hx, hy), (this.quick || 0) * Math.exp(-DT / 0.19));
+    return { x: vr * ex - vt * ey, y: vr * ey + vt * ex, gap: Math.hypot(t.x - ex * r, t.y - ey * r), tx: ex * r, ty: ey * r };
+  }
+
   step() {
     const T = TUNE, { jar, hammer } = this;
+    const v = this.steer();
+    // Pushing against something moves the body, and arms are only so quick.
+    // Moved with care, he is lifted only as fast as he can stop again. A flick carries through and throws him.
+    const quick = this.quick || 0, throwing = quick * clamp((quick - 4.5) / 4, 0, 1);
+    const sp = Math.hypot(v.x, v.y);
+    const most = this.hammerTouch > 0 ? Math.min(T.maxPush, Math.max(Math.sqrt(1.7 * T.gravity * v.gap), throwing)) : T.maxTip;
+    if (sp > most) { v.x *= most / sp; v.y *= most / sp; }
+    const jp = jar.getPosition(), hp = hammer.getPosition();
+    this.arms.setLinearOffset(V(hp.x - jp.x + v.x * DT, hp.y - jp.y + v.y * DT));
+    // a hand far inside a rock creeps back to the hammer, so turning round answers at once
+    if (this.hammerTouch > 0 && v.gap > T.leash) {
+      const k = ((v.gap - T.leash) / v.gap) * (1 - Math.exp(-DT * 7));
+      this.target.x += (v.tx - this.target.x) * k; this.target.y += (v.ty - this.target.y) * k;
+      this.lastTarget = { x: this.target.x, y: this.target.y };
+    }
+
+    const hv0 = hammer.getLinearVelocity().clone();
+    this.planted = this.hammerTouch > 0 && hv0.length() < 2.2;
     this.hits.length = 0;
     this.touching = 0;
     this.normal = null;
     this.water = null;
+    this.hammerHit = false;
 
-    const g = -gravityAt(jar.getPosition().y, this.level);
+    const g = -gravityAt(jp.y, this.level);
     for (const b of this.dynamic) {
       if (b === hammer) continue; // the hands carry its weight
-      if (b.getMass() > 0) b.applyForceToCenter(V(0, g * b.getMass()), b === jar);
+      b.applyForceToCenter(V(0, g * b.getMass()), b === jar);
     }
+    this.swim(jar, 0.55, 0.95, 60);
+    this.swim(hammer, 0.2, 0, 4);
 
-    const jp = jar.getPosition(), hp = hammer.getPosition();
-    const px = jp.x + T.pivot.x, py = jp.y + T.pivot.y;
-    let ex = hp.x - px, ey = hp.y - py;
-    const r = Math.max(Math.hypot(ex, ey), 1e-4);
-    ex /= r; ey /= r;
-    const hv = hammer.getLinearVelocity(), jv = jar.getLinearVelocity();
-    const vx = hv.x - jv.x, vy = hv.y - jv.y;
-    const vr = vx * ex + vy * ey, vt = -vx * ey + vy * ex;
-
-    const tr = clamp(Math.hypot(this.target.x, this.target.y), T.minReach, T.maxReach);
-    // very near the chest a direction means nothing: ease the turning out instead of spinning
-    const aim = clamp(Math.hypot(this.target.x, this.target.y) / 0.25, 0, 1);
-    let ang = Math.atan2(this.target.y, this.target.x) - Math.atan2(ey, ex);
-    ang = Math.atan2(Math.sin(ang), Math.cos(ang)) * aim;
-
-    const wantT = clamp(ang * T.turnGain, -T.maxTurn, T.maxTurn) * r;
-    const wantR = clamp((tr - r) * T.slideGain, -T.maxSlide, T.maxSlide);
-    let fr = (wantR - vr) * T.drive, ft = (wantT - vt) * T.drive;
-    const f = Math.hypot(fr, ft);
-    if (f > T.maxForce) { fr *= T.maxForce / f; ft *= T.maxForce / f; }
-    // the hands stop the handle from sliding out or through the chest, whatever pushes it
-    if (r > T.maxReach + 0.03 && vr > 0) fr -= vr * 200;
-    if (r < T.minReach - 0.1 && vr < 0) fr -= vr * 200;
-    const fx = fr * ex - ft * ey, fy = fr * ey + ft * ex;
-    hammer.applyForceToCenter(V(fx, fy), true);
-    jar.applyForceToCenter(V(-fx, -fy), true);
-    this.force = Math.hypot(fx, fy);
-
-    this.swim(jar, 0.55, 105, 34);
-    this.swim(hammer, 0.2, 0, 7);
-
-    this.world.step(DT, 10, 6);
+    this.world.step(DT, 24, 8);
     this.time += DT;
+    this.hammerTouch = this.hammerHit ? 0.05 : Math.max(0, (this.hammerTouch || 0) - DT);
+    this.force = this.arms.getReactionForce(1 / DT).length();
 
-    const v = jar.getLinearVelocity(), sp = v.length();
-    if (sp > 26) jar.setLinearVelocity(V(v.x * 26 / sp, v.y * 26 / sp));
+    // Swinging the hammer through empty air must not shove the man about: his back takes that, not his pot.
+    const v1 = jar.getLinearVelocity();
+    if (!this.hammerHit && !(this.hammerTouch > 0)) {
+      const hv = hammer.getLinearVelocity(), k = T.hammerMass / T.jarMass;
+      jar.setLinearVelocity(V(v1.x + (hv.x - hv0.x) * k, v1.y + (hv.y - hv0.y) * k));
+    }
+    const v2 = jar.getLinearVelocity(), fast = v2.length();
+    if (fast > 34) jar.setLinearVelocity(V((v2.x * 34) / fast, (v2.y * 34) / fast));
     if (this.normal) this.groundAngle = clamp(Math.atan2(-this.normal.x, this.normal.y), -0.6, 0.6);
     else this.groundAngle *= 0.985;
   }
@@ -217,7 +240,7 @@ export class Sim {
   swim(b, half, lift, drag) {
     const p = b.getPosition(), v = b.getLinearVelocity();
     const under = p.x < WATER_X ? clamp((WATER_Y - (p.y - half)) / (half * 2), 0, 1) : 0;
-    if (under > 0) b.applyForceToCenter(V(-v.x * drag * under, (lift - v.y * drag) * under), true);
+    if (under > 0) b.applyForceToCenter(V(-v.x * drag * under, (lift * TUNE.gravity * b.getMass() - v.y * drag) * under), true);
     if (under > 0 && !(b.wet > 0) && v.length() > 0.8) this.water = { x: p.x, speed: v.length(), who: b === this.jar ? 'jar' : 'hammer' };
     b.wet = under;
   }
@@ -230,6 +253,9 @@ export class Sim {
     this.hammer.setTransform(V(x + P.x + Math.cos(a) * r, y + P.y + Math.sin(a) * r), a);
     this.hammer.setLinearVelocity(V(0, 0));
     this.hammer.setAngularVelocity(0);
+    this.lastTarget = null;
+    this.quick = 0;
+    this.hammerTouch = 0;
   }
 
   snapshot() {
@@ -245,6 +271,9 @@ export class Sim {
   restore(s) {
     if (!s || !Array.isArray(s.b) || s.b.length !== this.dynamic.length || !s.b.flat().every(Number.isFinite) || !s.t.every(Number.isFinite)) return false;
     [this.target.x, this.target.y] = s.t;
+    this.lastTarget = null;
+    this.quick = 0;
+    this.hammerTouch = 0;
     s.b.forEach((d, i) => {
       const b = this.dynamic[i];
       b.setTransform(V(d[0], d[1]), d[2]);
