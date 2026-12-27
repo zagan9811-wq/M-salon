@@ -71,7 +71,7 @@ Never help the climber by loosening the physics.
 
 ## 4. Controls
 
-- **Phone and tablet:** put a finger anywhere and drag. The hammer moves by as much as the finger moves, from wherever
+- **Phone and tablet:** put a finger anywhere and drag. The hammer moves in step with the finger (sensitivity times), from wherever
   it was. Lifting the finger leaves the hammer where it is. The finger never has to cover the man. One finger only,
   a second is ignored.
 - **Computer:** the mouse is captured on the first click and moves the hammer the same way. Escape frees it and pauses.
@@ -152,7 +152,7 @@ pixel ratio capped and lowered by itself if frames run long. First play under a 
 
 - [ ] The climber reaches the end of every zone from the zone before it.
 - [ ] A hundred violent random swings at every zone never push the jar or the hammer inside something solid.
-- [ ] Dragging a finger moves the hammer by the same amount wherever the finger is.
+- [ ] Dragging a finger moves the hammer by the same amount wherever on the screen the finger is.
 - [ ] Reloading puts you exactly where you were.
 - [ ] Falling from the pomegranates can bring you back to the start.
 - [ ] Nothing in it is taken from the original's files.

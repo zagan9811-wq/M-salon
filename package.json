@@ -1,31 +1,23 @@
 {
-  "name": "m-salon",
+  "name": "tala",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
-  "directories": {
-    "doc": "docs"
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node server.js",
+    "climb": "node tools/climb.mjs",
+    "shake": "node tools/shake.mjs"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/zagan9811-wq/M-salon.git"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/zagan9811-wq/M-salon/issues"
-  },
-  "homepage": "https://github.com/zagan9811-wq/M-salon#readme",
   "dependencies": {
     "@fontsource/markazi-text": "^6.0.1",
     "@fontsource/rakkas": "^6.0.0",
     "planck": "^1.4.2",
     "three": "^0.188.0",
     "vite": "^8.4.6"
-  },
-  "type": "module"
+  }
 }
