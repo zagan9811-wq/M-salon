@@ -1,0 +1,31 @@
+{
+  "name": "m-salon",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/zagan9811-wq/M-salon.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/zagan9811-wq/M-salon/issues"
+  },
+  "homepage": "https://github.com/zagan9811-wq/M-salon#readme",
+  "dependencies": {
+    "@fontsource/markazi-text": "^6.0.1",
+    "@fontsource/rakkas": "^6.0.0",
+    "planck": "^1.4.2",
+    "three": "^0.188.0",
+    "vite": "^8.4.6"
+  },
+  "type": "module"
+}
